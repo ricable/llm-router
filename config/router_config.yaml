@@ -1,0 +1,94 @@
+# Intelligent Router Configuration
+# Controls which phase and what thresholds govern model selection.
+
+# ── Active routing phase ──────────────────────────────────────────────────────
+# rules    → Phase 1: deterministic rules (token count, modality, keywords)
+# semantic → Phase 2: embedding-based intent classification
+# cascade  → Phase 3: sequential validation + self-healing escalation
+# learned  → Phase 4: ML utility-score optimiser trained on request logs
+phase: rules
+
+# ── Token-window thresholds (tokens) ─────────────────────────────────────────
+token_thresholds:
+  standard: 8000     # ≤ 8K  → Gemma 4 default
+  long: 64000        # > 64K → Qwen 3.6 required (1M context)
+  repo: 128000       # > 128K → repository-scale, Qwen 3.6 only
+
+# ── Model name aliases (match keys in litellm_config.yaml) ───────────────────
+models:
+  local_default: gemma-local
+  local_vision: gemma-local-vision
+  frontier: qwen-frontier
+  fallback: claude-fallback
+
+# ── Utility function weights (Phase 4) ───────────────────────────────────────
+# U(t, q) = alpha * P(success|t,q)  −  lambda_ * normalised_cost(t)
+#                                    −  beta   * normalised_latency(t)
+utility:
+  alpha: 0.6                  # Weight for predicted success probability
+  lambda_: 0.2                # Weight for cost penalty
+  beta: 0.2                   # Weight for latency penalty
+  escalation_threshold: 0.70  # Escalate if P(success) < this value
+
+# ── Per-model economic & latency priors ──────────────────────────────────────
+model_costs:          # USD per 1M tokens (input+output blended)
+  gemma-local: 0.0
+  qwen-frontier: 8.00
+  claude-fallback: 15.00
+
+model_latency_ms:     # Expected TTFT in milliseconds
+  gemma-local: 300
+  qwen-frontier: 800
+  claude-fallback: 600
+
+# ── Semantic routing intent clusters (Phase 2) ────────────────────────────────
+intent_clusters:
+  coding:
+    target_model: qwen-frontier
+    utterances:
+      - "write a function"
+      - "debug this code"
+      - "refactor this"
+      - "fix the bug"
+      - "implement this algorithm"
+      - "create a class"
+      - "review this code"
+      - "optimize this code"
+      - "write unit tests"
+      - "explain this stack trace"
+
+  extraction:
+    target_model: gemma-local
+    utterances:
+      - "extract the following fields"
+      - "parse this into json"
+      - "format as a table"
+      - "identify entities"
+      - "convert to structured format"
+      - "summarize the key points"
+      - "list all items"
+      - "find all occurrences"
+
+  reasoning:
+    target_model: qwen-frontier
+    utterances:
+      - "compare the trade-offs"
+      - "design the system architecture"
+      - "analyze the options"
+      - "what is the best approach"
+      - "create a comprehensive plan"
+      - "evaluate the strategies"
+      - "multi-step reasoning"
+      - "architectural decision"
+
+  chat:
+    target_model: gemma-local
+    utterances:
+      - "what is"
+      - "tell me about"
+      - "explain briefly"
+      - "hello"
+      - "how are you"
+      - "can you help me understand"
+      - "translate this"
+      - "rephrase the following"
