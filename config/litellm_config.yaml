@@ -1,0 +1,48 @@
+# LiteLLM Proxy configuration
+# Reference: https://docs.litellm.ai/docs/proxy/configs
+
+model_list:
+  # ── Local open-weights models (served via vLLM) ───────────────────────────
+  - model_name: gemma-local
+    litellm_params:
+      model: vllm/google/gemma-4-31b-it
+      api_base: ${VLLM_API_BASE:-http://localhost:8000}
+      api_key: ${VLLM_API_KEY:-sk-1234}
+
+  - model_name: gemma-local-vision
+    litellm_params:
+      model: vllm/google/gemma-4-31b-it
+      api_base: ${VLLM_API_BASE:-http://localhost:8000}
+      api_key: ${VLLM_API_KEY:-sk-1234}
+
+  # ── Frontier reasoning model (via OpenRouter) ─────────────────────────────
+  - model_name: qwen-frontier
+    litellm_params:
+      model: openrouter/qwen/qwen3.6-plus-preview
+      api_key: os.environ/OPENROUTER_API_KEY
+
+  # ── Safety-net fallback (Anthropic Claude) ────────────────────────────────
+  - model_name: claude-fallback
+    litellm_params:
+      model: anthropic/claude-sonnet-4-6
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+router_settings:
+  routing_strategy: latency-based-routing
+  enable_pre_call_checks: true
+  num_retries: 3
+  timeout: 120
+
+  # Automatic fallback chain per model
+  fallbacks:
+    - gemma-local:
+        - qwen-frontier
+    - gemma-local-vision:
+        - qwen-frontier
+    - qwen-frontier:
+        - claude-fallback
+
+litellm_settings:
+  set_verbose: false
+  drop_params: true          # Silently ignore unsupported params per model
+  request_timeout: 120
